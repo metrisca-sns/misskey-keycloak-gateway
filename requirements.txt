@@ -2,7 +2,8 @@ PyJWT
 sqlalchemy
 greenlet # for sqlalchemy asyncio support
 fastapi
-uvicorn
+uvicorn[standard]
 pyjwt_key_fetcher
 aiohttp
 python_aid
+python-multipart

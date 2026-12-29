@@ -11,6 +11,7 @@ from .misskey import get_user_token
 from urllib.parse import urlencode, parse_qsl
 import asyncio
 import starlette.websockets
+import typing
 
 async def replace_token(token: str):
     if match := re.match(r'^kc_([a-z0-9]{16})_([a-f0-9]{64})$', token):
@@ -30,6 +31,43 @@ async def replace_token(token: str):
     if not hmac.compare_digest(token_bound, actual_bound):
         return token
     return mi_token
+
+@http.post("/drive/files/create")
+async def proxy_file_upload(
+    file: fastapi.UploadFile,
+    req: fastapi.Request,
+    i: str | None = fastapi.Form(default=None),
+    comment: str | None = fastapi.Form(default=None),
+    folderId: str | None = fastapi.Form(default=None),
+    force: bool = fastapi.Form(default=False),
+    isSensitive: bool = fastapi.Form(default=False),
+    name: str | None = fastapi.Form(default=None),
+):
+    async with aiohttp.ClientSession() as session:
+        headers = {'Host': f"{MISSKEY_DOMAIN}:443"}
+        body = aiohttp.FormData()
+        body.add_field("file", file.file, filename=file.filename, content_type=file.content_type)
+        if req.headers.get("Authorization", "").startswith("Bearer "):
+            headers["Authorization"] = "Bearer " + await replace_token(req.headers["Authorization"][7:])
+        if i is not None:
+            body.add_field("i", await replace_token(req.headers["Authorization"][7:]))
+        if name is None:
+            body.add_field("name", name)
+        if comment is None:
+            body.add_field("comment", comment)
+        if folderId is None:
+            body.add_field("folderId", folderId)
+        if force:
+            body.add_field("force", "true")
+        if isSensitive:
+            body.add_field("isSensitive", "true")
+        response = await session.request(
+            method=req.method,
+            url=f"{MISSKEY_INTERNA_ACCESS}/drive/files/create",
+            headers=headers,
+            data=body,
+        )
+        return Response(await response.read(), response.status, media_type=response.content_type)
 
 @http.get('/api/{path:path}')
 @http.post('/api/{path:path}')

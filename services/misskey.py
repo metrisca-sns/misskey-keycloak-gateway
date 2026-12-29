@@ -40,8 +40,8 @@ async def get_root_token():
             sa.select(sa.column("token"))
             .select_from(sa.table("user"))
             .where(sa.column("id") == (
-                sa.select(sa.text('"rootUserId"'))
-                .select_from('"meta"')
+                sa.select(sa.column('rootUserId'))
+                .select_from(sa.table('meta'))
                 .limit(1)
                 .scalar_subquery()
             ))

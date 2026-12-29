@@ -148,6 +148,7 @@ async def login_callback(state: str, code: str):
                 kc_uid=sub,
                 mi_uid=mi_uid,
             ))
+            is_register = True
         # Check session existence
         mi_sid = await session.scalar(
             sa.select(KeycloakMisskeyToken.id)
@@ -179,7 +180,7 @@ async def login_callback(state: str, code: str):
         if len(pre_profile) >= 1:
             result = await client.post(
                 url=f"https://{MISSKEY_DOMAIN}/api/i/update",
-                json=pre_profile,
+                json={"i": mi_token, **pre_profile},
             )
             mi_profile = await result.json()
         else:

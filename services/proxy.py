@@ -56,7 +56,7 @@ async def proxy_api_request(req: fastapi.Request):
         if headers.get("authorization", "").startswith("Bearer kc_"):
             headers["authorization"] = "Bearer " + await replace_token(headers["authorization"][7:])
         # Request
-        if headers['content-type'] == "application/json":
+        if headers.get('content-type', '') == "application/json":
             # Replace body
             data = await req.json()
             if isinstance(data, dict) and isinstance(token := data.get("i"), str):

@@ -11,7 +11,6 @@ from .misskey import get_user_token
 from urllib.parse import urlencode, parse_qsl
 import asyncio
 import starlette.websockets
-import typing
 
 async def replace_token(token: str):
     if match := re.match(r'^kc_([a-z0-9]{16})_([a-f0-9]{64})$', token):
@@ -32,7 +31,7 @@ async def replace_token(token: str):
         return token
     return mi_token
 
-@http.post("/drive/files/create")
+@http.post("/api/drive/files/create")
 async def proxy_file_upload(
     file: fastapi.UploadFile,
     req: fastapi.Request,
@@ -50,12 +49,12 @@ async def proxy_file_upload(
         if req.headers.get("Authorization", "").startswith("Bearer "):
             headers["Authorization"] = "Bearer " + await replace_token(req.headers["Authorization"][7:])
         if i is not None:
-            body.add_field("i", await replace_token(req.headers["Authorization"][7:]))
-        if name is None:
+            body.add_field("i", await replace_token(i))
+        if name is not None:
             body.add_field("name", name)
-        if comment is None:
+        if comment is not None:
             body.add_field("comment", comment)
-        if folderId is None:
+        if folderId is not None:
             body.add_field("folderId", folderId)
         if force:
             body.add_field("force", "true")
@@ -63,7 +62,7 @@ async def proxy_file_upload(
             body.add_field("isSensitive", "true")
         response = await session.request(
             method=req.method,
-            url=f"{MISSKEY_INTERNA_ACCESS}/drive/files/create",
+            url=f"{MISSKEY_INTERNA_ACCESS}/api/drive/files/create",
             headers=headers,
             data=body,
         )

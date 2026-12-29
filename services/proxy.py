@@ -10,6 +10,7 @@ import hmac
 from .misskey import get_user_token
 from urllib.parse import urlencode, parse_qsl
 import asyncio
+import starlette.websockets
 
 async def replace_token(token: str):
     if match := re.match(r'^kc_([a-z0-9]{16})_([a-f0-9]{64})$', token):
@@ -80,24 +81,32 @@ class WebSocketManager:
     def __init__(self, server: fastapi.WebSocket, client: aiohttp.ClientWebSocketResponse):
         self.server = server
         self.client = client
-        self.c2s = asyncio.create_task(self._c2s_runner)
-        self.s2c = asyncio.create_task(self._s2c_runner)
+        self.c2s = asyncio.create_task(self._c2s_runner())
+        self.s2c = asyncio.create_task(self._s2c_runner())
     async def _c2s_runner(self):
         try:
             while True:
-                await self.server.send_text(await self.client.receive_str())
+                msg = await self.client.receive()
+                if msg.type == aiohttp.WSMsgType.CLOSED:
+                    await self.server.close(); break
+                elif msg.type == aiohttp.WSMsgType.TEXT:
+                    await self.server.send_text(msg.data)
+                else:
+                    pass # Drop
+        except starlette.websockets.WebSocketDisconnect as close:
+            if not self.client.closed:
+                await self.client.close(code=close.code, message=close.reason)
         finally:
             self.s2c.cancel()
-            asyncio.create_task(self.client.close())
-            asyncio.create_task(self.server.close())
     async def _s2c_runner(self):
         try:
             while True:
                 await self.client.send_str(await self.server.receive_text())
+        except starlette.websockets.WebSocketDisconnect as close:
+            if not self.client.closed:
+                await self.client.close(code=close.code, message=close.reason)
         finally:
             self.c2s.cancel()
-            asyncio.create_task(self.client.close())
-            asyncio.create_task(self.server.close())
     async def wait(self):
         await asyncio.gather(self.c2s, self.s2c)
 
@@ -122,5 +131,9 @@ async def proxy_api_request(ws: fastapi.WebSocket):
             headers["authorization"] = "Bearer " + await replace_token(headers["authorization"][7:])
         # Send request
         async with session.ws_connect(url, headers=headers) as cli:
-            manager = WebSocketManager(cli)
-            await manager.wait()
+            await ws.accept()
+            manager = WebSocketManager(ws, cli)
+            try:
+                await manager.wait()
+            except asyncio.CancelledError:
+                pass # Drop it

@@ -1,0 +1,8 @@
+PyJWT
+sqlalchemy
+greenlet # for sqlalchemy asyncio support
+fastapi
+uvicorn
+pyjwt_key_fetcher
+aiohttp
+python_aid

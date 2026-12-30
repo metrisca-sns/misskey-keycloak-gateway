@@ -3,15 +3,28 @@ import sqlalchemy as sa
 from sqlalchemy.ext.asyncio import create_async_engine
 import aiohttp
 from config import MISSKEY_DOMAIN, MISSKEY_INTERNA_ACCESS
+from sqlalchemy.orm import DeclarativeBase
+
+ORMBase = type("ORMBase", (DeclarativeBase, ), {})
+
+class User(ORMBase):
+    __tablename__ = "user"
+    id = sa.Column(sa.VARCHAR(32), primary_key=True)
+    avatarUrl = sa.Column(sa.VARCHAR(1024), nullable=True)
+    token = sa.Column(sa.CHAR(16), nullable=True)
+
+class Meta(ORMBase):
+    __tablename__ = "meta"
+    id = sa.Column(sa.VARCHAR(32), primary_key=True)
+    rootUserId = sa.Column(sa.VARCHAR(32), nullable=True)
 
 engine = create_async_engine(MISSKEY_DB)
 
 async def get_user_token(userId: str) -> str:
     async with engine.begin() as conn:
         token = await conn.scalar(
-            sa.select(sa.column("token"))
-            .select_from(sa.table("user"))
-            .where(sa.column("id") == sa.literal(userId))
+            sa.select(User.token)
+            .where(User.id == userId)
         )
         if not isinstance(token, str):
             raise ValueError("Invalid user token. Database broken?")
@@ -20,15 +33,14 @@ async def get_user_token(userId: str) -> str:
 async def get_user_token_and_set_avatar(userId: str, picture: str) -> str:
     async with engine.begin() as conn:
         token = await conn.scalar(
-            sa.select(sa.column("token"))
-            .select_from(sa.table("user"))
-            .where(sa.column("id") == sa.literal(userId))
+            sa.select(User.token)
+            .where(User.id == userId)
         )
         if not isinstance(token, str):
             raise ValueError("Invalid user token. Database broken?")
         await conn.execute(
-            sa.update(sa.table("user"))
-            .where(sa.column("id") == sa.literal(userId))
+            sa.update(User)
+            .where(User.id == userId)
             .values(avatarUrl=picture)
         )
         await conn.commit()
@@ -37,12 +49,10 @@ async def get_user_token_and_set_avatar(userId: str, picture: str) -> str:
 async def get_root_token():
     async with engine.begin() as conn:
         token = await conn.scalar(
-            sa.select(sa.column("token"))
-            .select_from(sa.table("user"))
-            .where(sa.column("id") == (
-                sa.select(sa.column('rootUserId'))
-                .select_from(sa.table('meta'))
-                .limit(1)
+            sa.select(User.token)
+            .where(User.id == (
+                sa.select(Meta.rootUserId)
+                .where(Meta.id == "x")
                 .scalar_subquery()
             ))
         )

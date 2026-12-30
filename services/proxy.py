@@ -48,8 +48,8 @@ async def proxy_file_upload(
         body.add_field("file", file.file, filename=file.filename, content_type=file.content_type)
         if req.headers.get("Authorization", "").startswith("Bearer "):
             headers["Authorization"] = "Bearer " + await replace_token(req.headers["Authorization"][7:])
-        if i is not None:
-            body.add_field("i", await replace_token(i))
+        elif i is not None:
+            headers["Authorization"] = "Bearer " + (await replace_token(i))
         if name is not None:
             body.add_field("name", name)
         if comment is not None:

@@ -13,6 +13,12 @@ class User(ORMBase):
     avatarUrl = sa.Column(sa.VARCHAR(1024), nullable=True)
     token = sa.Column(sa.CHAR(16), nullable=True)
 
+class UserProfile(ORMBase):
+    __tablename__ = "user_profile"
+    userId = sa.Column(sa.VARCHAR(32), primary_key=True)
+    email = sa.Column(sa.VARCHAR(128), nullable=True)
+    emailVerified = sa.Column(sa.Boolean(), nullable=False)
+
 class Meta(ORMBase):
     __tablename__ = "meta"
     id = sa.Column(sa.VARCHAR(32), primary_key=True)
@@ -20,7 +26,7 @@ class Meta(ORMBase):
 
 engine = create_async_engine(MISSKEY_DB)
 
-async def get_user_token(userId: str) -> str:
+async def get_user_token(userId: str, *, set_picture: str | None = None, set_email: str | None = None, set_email_forced: bool = False) -> str:
     async with engine.begin() as conn:
         token = await conn.scalar(
             sa.select(User.token)
@@ -28,21 +34,26 @@ async def get_user_token(userId: str) -> str:
         )
         if not isinstance(token, str):
             raise ValueError("Invalid user token. Database broken?")
-        return token
-
-async def get_user_token_and_set_avatar(userId: str, picture: str) -> str:
-    async with engine.begin() as conn:
-        token = await conn.scalar(
-            sa.select(User.token)
-            .where(User.id == userId)
-        )
-        if not isinstance(token, str):
-            raise ValueError("Invalid user token. Database broken?")
-        await conn.execute(
-            sa.update(User)
-            .where(User.id == userId)
-            .values(avatarUrl=picture)
-        )
+        if set_picture is None:
+            await conn.execute(
+                sa.update(User)
+                .where(User.id == userId)
+                .values(avatarUrl=set_picture)
+            )
+        if set_email is not None:
+            if set_email_forced:
+                await conn.execute(
+                    sa.update(UserProfile)
+                    .where(UserProfile.userId == userId)
+                    .values(email=set_email, emailVerified=True)
+                )
+            else:
+                await conn.execute(
+                    sa.update(UserProfile)
+                    .where(UserProfile.userId == userId)
+                    .where(UserProfile.email.is_(None))
+                    .values(email=set_email, emailVerified=True)
+                )
         await conn.commit()
         return token
 

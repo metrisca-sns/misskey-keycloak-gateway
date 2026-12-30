@@ -1,7 +1,7 @@
 from .models import AuthorizeSession, KeycloakMisskeyToken, KeycloakUser
 from .core import http, Session
 import sqlalchemy as sa
-from .misskey import register_account, get_root_token, get_user_token, DuplicatedUsername, get_user_token_and_set_avatar
+from .misskey import register_account, get_root_token, get_user_token, DuplicatedUsername
 from python_aid import aidx
 from .algos import generate_random_token, generate_random_base64, sha256_base64, base64url_decode, generate_random_lower
 import uuid
@@ -163,6 +163,11 @@ async def login_callback(state: str, code: str):
                 kc_sid=sid,
             ))
         await session.commit()
+    # E-Mail
+    verified_email = None
+    if "email" in id_token and id_token.get("email_verified") is True:
+        if not isinstance(verified_email := id_token["email"], str):
+            verified_email = None
     # Pre-profile
     pre_profile = {}
     if is_register:
@@ -173,9 +178,9 @@ async def login_callback(state: str, code: str):
     # Setup misskey-side session
     if is_register and (picture := id_token.get('picture')):
         picture = f"https://{MISSKEY_DOMAIN}/proxy/avatar.webp?url={quote_plus(picture)}&avatar=1"
-        mi_token = await get_user_token_and_set_avatar(mi_uid, picture)
     else:
-        mi_token = await get_user_token(mi_uid)
+        picture = None
+    mi_token = await get_user_token(mi_uid, set_picture=picture, set_email=verified_email, set_email_forced=is_register)
     async with aiohttp.ClientSession() as client:
         if len(pre_profile) >= 1:
             result = await client.post(

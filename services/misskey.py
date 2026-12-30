@@ -34,7 +34,7 @@ async def get_user_token(userId: str, *, set_picture: str | None = None, set_ema
         )
         if not isinstance(token, str):
             raise ValueError("Invalid user token. Database broken?")
-        if set_picture is None:
+        if set_picture is not None:
             await conn.execute(
                 sa.update(User)
                 .where(User.id == userId)

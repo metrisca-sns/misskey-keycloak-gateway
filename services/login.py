@@ -13,7 +13,7 @@ import re, time, aiohttp, jwt, json, hmac
 import random
 
 @http.get("/_keycloak/login")
-async def login_startup():
+async def login_startup(is_popup: bool = False):
     async with Session() as session:
         state_id = aidx.genAidx().lower()
         state_secret = generate_random_token(20)
@@ -24,6 +24,7 @@ async def login_startup():
             state_secret=state_secret,
             nonce=nonce,
             code_verifier=code_verifier,
+            is_popup=is_popup,
         ))
         await session.commit()
     # Composing request
@@ -94,13 +95,14 @@ async def login_callback(state: str, code: str):
             sa.select(
                 AuthorizeSession.nonce,
                 AuthorizeSession.code_verifier,
+                AuthorizeSession.is_popup,
             )
             .where(AuthorizeSession.state_id == state_id)
             .where(AuthorizeSession.state_secret == state_secret)
         )).fetchone()
         if result is None:
             raise HTTPException(404, detail="State not found")
-        nonce, code_verifier = result._tuple()
+        nonce, code_verifier, is_popup = result._tuple()
         await session.execute(
             sa.delete(AuthorizeSession)
             .where(AuthorizeSession.state_id == state_id)
@@ -201,7 +203,7 @@ async def login_callback(state: str, code: str):
         neojs = f.read()
     return HTMLResponse(f"""
 <!DOCTYPE html>
-<html><head><meta charset="utf-8"/><title>登录中...</title></head><body><h1>登录中...</h1>
+<html><head><meta charset="utf-8"/><title>登录中...</title><meta name="x-is-popup" value="{'true' if is_popup else 'false'}"/></head><body><h1>登录中...</h1>
 <script>
 window.userAccount = {json.dumps(mi_profile)};
 {neojs}

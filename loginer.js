@@ -28,6 +28,7 @@ function addTokenToIndexedDB(){
 }
 
 (async ()=>{
+    // Write account data
     if("preferences" in localStorage){
         let prefer = JSON.parse(localStorage.preferences);
         let alreadyThere = false;
@@ -48,5 +49,13 @@ function addTokenToIndexedDB(){
     } else {
         localStorage.account = JSON.stringify(window.userAccount);
     }
-    location.assign("/");
+    // Popup flag
+    let popup_flag = document.querySelector('meta[name="x-is-popup"]').getAttribute("value");
+    popup_flag = (popup_flag == "true" && window.opener?.location?.hostname == window.location.hostname);
+    // Deliver reload event
+    let reload = new BroadcastChannel("native:reload");
+    reload.postMessage(null);
+    reload.close();
+    // Close this window
+    if(popup_flag) window.close(); else location.assign("/");
 })();

@@ -15,3 +15,37 @@ flowchart LR
         MKG --> K --> MKG
     end
 ```
+
+## API 端点
+
+### 反向代理端点
+
+```
+ANY /api/*
+```
+
+代理Misskey API请求，将MKG Token替换为真实Misskey Token。
+
+### 登录发起端点
+
+```
+GET /_keycloak/login
+```
+
+始终返回`303 See Other`，将用户跳转至Keycloak进行登录。
+
+### 登录回调端点
+
+```
+GET /_keycloak/callback
+```
+
+验证Keycloak返回的OAuth code，将用户登录到Misskey账户。
+
+### 注销端点
+
+```
+POST /_keycloak/backchannel-logout
+```
+
+OpenID Connect 后端通道注销端点。

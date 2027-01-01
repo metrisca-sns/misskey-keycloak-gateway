@@ -10,7 +10,6 @@ ORMBase = type("ORMBase", (DeclarativeBase, ), {})
 class User(ORMBase):
     __tablename__ = "user"
     id = sa.Column(sa.VARCHAR(32), primary_key=True)
-    avatarUrl = sa.Column(sa.VARCHAR(1024), nullable=True)
     token = sa.Column(sa.CHAR(16), nullable=True)
 
 class UserProfile(ORMBase):
@@ -26,7 +25,7 @@ class Meta(ORMBase):
 
 engine = create_async_engine(MISSKEY_DB)
 
-async def get_user_token(userId: str, *, set_picture: str | None = None, set_email: str | None = None, set_email_forced: bool = False) -> str:
+async def get_user_token(userId: str, *, set_email: str | None = None, set_email_forced: bool = False) -> str:
     async with engine.begin() as conn:
         token = await conn.scalar(
             sa.select(User.token)
@@ -34,12 +33,6 @@ async def get_user_token(userId: str, *, set_picture: str | None = None, set_ema
         )
         if not isinstance(token, str):
             raise ValueError("Invalid user token. Database broken?")
-        if set_picture is not None:
-            await conn.execute(
-                sa.update(User)
-                .where(User.id == userId)
-                .values(avatarUrl=set_picture)
-            )
         if set_email is not None:
             if set_email_forced:
                 await conn.execute(

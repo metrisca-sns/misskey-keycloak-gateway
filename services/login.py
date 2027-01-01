@@ -6,14 +6,17 @@ from python_aid import aidx
 from .algos import generate_random_token, generate_random_base64, sha256_base64, base64url_decode, generate_random_lower
 import uuid
 from config import MISSKEY_DOMAIN, KEYCLOAK_CLIENT_ID, KEYCLOAK_CLIENT_SECRET, KEYCLOAK_DOMAIN, KEYCLOAK_REALM, TOKEN_HMAC_KEY, PRESERVED_USERNAME
-from urllib.parse import urlencode, quote_plus
+from urllib.parse import urlencode
 from fastapi.responses import RedirectResponse, HTMLResponse
 from fastapi.exceptions import HTTPException
 import re, time, aiohttp, jwt, json, hmac
 import random
+from .picture import fetch_picture
 
 @http.get("/_keycloak/login")
-async def login_startup(is_popup: bool = False):
+async def login_startup(is_popup: bool = False, target: str = ""):
+    if target not in ("popup", "normal", "android-v1"):
+        target = ("popup" if is_popup else "normal")
     async with Session() as session:
         state_id = aidx.genAidx().lower()
         state_secret = generate_random_token(20)
@@ -24,7 +27,7 @@ async def login_startup(is_popup: bool = False):
             state_secret=state_secret,
             nonce=nonce,
             code_verifier=code_verifier,
-            is_popup=is_popup,
+            is_popup=target,
         ))
         await session.commit()
     # Composing request
@@ -95,14 +98,14 @@ async def login_callback(state: str, code: str):
             sa.select(
                 AuthorizeSession.nonce,
                 AuthorizeSession.code_verifier,
-                AuthorizeSession.is_popup,
+                AuthorizeSession.target,
             )
             .where(AuthorizeSession.state_id == state_id)
             .where(AuthorizeSession.state_secret == state_secret)
         )).fetchone()
         if result is None:
             raise HTTPException(404, detail="State not found")
-        nonce, code_verifier, is_popup = result._tuple()
+        nonce, code_verifier, target = result._tuple()
         await session.execute(
             sa.delete(AuthorizeSession)
             .where(AuthorizeSession.state_id == state_id)
@@ -178,11 +181,11 @@ async def login_callback(state: str, code: str):
         if (birthdate := id_token.get('birthdate')) and re.match(r'^[1-9][0-9]{3}\-[0-1][1-9]\-[0-3][1-9]$', birthdate):
             pre_profile["birthday"] = birthdate
     # Setup misskey-side session
+    mi_token = await get_user_token(mi_uid, set_email=verified_email, set_email_forced=is_register)
     if is_register and (picture := id_token.get('picture')):
-        picture = f"https://{MISSKEY_DOMAIN}/proxy/avatar.webp?url={quote_plus(picture)}&avatar=1"
-    else:
-        picture = None
-    mi_token = await get_user_token(mi_uid, set_picture=picture, set_email=verified_email, set_email_forced=is_register)
+        picture = await fetch_picture(picture, mi_token)
+        if picture is None:
+            pre_profile["avatarId"] = picture
     async with aiohttp.ClientSession() as client:
         if len(pre_profile) >= 1:
             result = await client.post(
@@ -203,7 +206,7 @@ async def login_callback(state: str, code: str):
         neojs = f.read()
     return HTMLResponse(f"""
 <!DOCTYPE html>
-<html><head><meta charset="utf-8"/><title>登录中...</title><meta name="x-is-popup" value="{'true' if is_popup else 'false'}"/></head><body><h1>登录中...</h1>
+<html><head><meta charset="utf-8"/><title>登录中...</title><meta name="x-target" value="{target}"/></head><body><h1>登录中...</h1>
 <script>
 window.userAccount = {json.dumps(mi_profile)};
 {neojs}

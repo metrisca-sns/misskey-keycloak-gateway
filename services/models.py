@@ -25,7 +25,7 @@ class AuthorizeSession(ORMBase):
     state_secret = sa.Column(sa.Text(), nullable=False)
     code_verifier = sa.Column(sa.Text(), nullable=False)
     nonce = sa.Column(sa.Text(), nullable=False)
-    is_popup = sa.Column(sa.Boolean(), nullable=False)
+    target = sa.Column(sa.Text(), nullable=False)
 
 class ComsumedJwtID(ORMBase):
     __tablename__ = "comsumed_jwtid"

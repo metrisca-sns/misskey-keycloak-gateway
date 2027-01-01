@@ -28,6 +28,12 @@ function addTokenToIndexedDB(){
 }
 
 (async ()=>{
+    let target_flag = document.querySelector('meta[name="x-target"]').getAttribute("value");
+    // Android (WebMessageListener)
+    if(target_flag == "android-v1"){
+        window.MisskeyKeycloakSDK.postMessage(JSON.stringify({event: "logined", account: window.userAccount}));
+        return;
+    }
     // Write account data
     if("preferences" in localStorage){
         let prefer = JSON.parse(localStorage.preferences);
@@ -50,8 +56,7 @@ function addTokenToIndexedDB(){
         localStorage.account = JSON.stringify(window.userAccount);
     }
     // Popup flag
-    let popup_flag = document.querySelector('meta[name="x-is-popup"]').getAttribute("value");
-    popup_flag = (popup_flag == "true" && window.opener?.location?.hostname == window.location.hostname);
+    let popup_flag = (target_flag == "popup" && window.opener?.location?.hostname == window.location.hostname);
     // Deliver reload event
     let reload = new BroadcastChannel("native:reload");
     reload.postMessage(null);

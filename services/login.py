@@ -14,7 +14,7 @@ import random
 from .picture import fetch_picture
 
 @http.get("/_keycloak/login")
-async def login_startup(is_popup: bool = False, target: str = ""):
+async def login_startup(is_popup: bool = False, target: str = "", kc_idp_hint: str = ""):
     if target not in ("popup", "normal", "android-v1"):
         target = ("popup" if is_popup else "normal")
     async with Session() as session:
@@ -31,7 +31,7 @@ async def login_startup(is_popup: bool = False, target: str = ""):
         ))
         await session.commit()
     # Composing request
-    query = urlencode({
+    query = {
         "state": f"{state_id}{state_secret}",
         "nonce": nonce,
         "code_challenge": sha256_base64(code_verifier),
@@ -40,8 +40,10 @@ async def login_startup(is_popup: bool = False, target: str = ""):
         "client_id": KEYCLOAK_CLIENT_ID,
         "scope": "openid profile email",
         "response_type": "code",
-    })
-    return RedirectResponse(f"https://{KEYCLOAK_DOMAIN}/realms/{KEYCLOAK_REALM}/protocol/openid-connect/auth?{query}", 303)
+    }
+    if kc_idp_hint != "":
+        query["kc_idp_hint"] = kc_idp_hint
+    return RedirectResponse(f"https://{KEYCLOAK_DOMAIN}/realms/{KEYCLOAK_REALM}/protocol/openid-connect/auth?{urlencode(query)}", 303)
 
 def derivate_username(preferred_username: str):
     yield preferred_username

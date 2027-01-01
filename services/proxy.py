@@ -167,10 +167,13 @@ async def proxy_api_request(ws: fastapi.WebSocket):
         if headers.get("authorization", "").startswith("Bearer kc_"):
             headers["authorization"] = "Bearer " + await replace_token(headers["authorization"][7:])
         # Send request
-        async with session.ws_connect(url, headers=headers) as cli:
-            await ws.accept()
-            manager = WebSocketManager(ws, cli)
-            try:
-                await manager.wait()
-            except asyncio.CancelledError:
-                pass # Drop it
+        try:
+            async with session.ws_connect(url, headers=headers) as cli:
+                await ws.accept()
+                manager = WebSocketManager(ws, cli)
+                try:
+                    await manager.wait()
+                except asyncio.CancelledError:
+                    pass # Drop it
+        except aiohttp.WSServerHandshakeError as e:
+            await ws.send_denial_response(Response(status_code=e.status))

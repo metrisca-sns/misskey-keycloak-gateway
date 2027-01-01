@@ -27,7 +27,7 @@ async def login_startup(is_popup: bool = False, target: str = ""):
             state_secret=state_secret,
             nonce=nonce,
             code_verifier=code_verifier,
-            is_popup=target,
+            target=target,
         ))
         await session.commit()
     # Composing request
